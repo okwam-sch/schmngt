@@ -33,6 +33,7 @@ import { PEOPLE_FEATURE_KEY, parsePeopleRules, peopleRulesSchema } from "@/lib/p
 import { OPS_FEATURE_KEY, opsRulesSchema, parseOpsRules } from "@/lib/operations-rules";
 import { schoolCodeDigits } from "@/lib/numbering";
 import { resolveProvisionedSchool } from './school.server';
+import { readSchoolSettings as readCalendarRow, saveSchoolSettings, writeVersionedFeature } from './config-store.server';
 
 /** Everything the System Configuration module needs, in one round trip. */
 export const getConfiguration = createServerFn({ method: "GET" })
@@ -253,21 +254,16 @@ export const saveTenantSettings = createServerFn({ method: "POST" })
     );
     const features = { ...mergedFeatures(data.features), ...kept } as unknown as Json;
     // Only write the columns this domain owns; other domains' columns stay untouched.
-    const { error } = existing
-      ? await context.supabase
-          .from("tenant_settings")
-          .update({ week_starts_on: data.weekStartsOn, features })
-          .eq("school_id", data.schoolId)
-      : await context.supabase.from("tenant_settings").insert({
-          school_id: data.schoolId,
+    await saveSchoolSettings(context.supabase, data.schoolId, existing, {
+          ...(!existing ? {
           positions: [...DEFAULT_POSITIONS],
           departments: [...DEFAULT_DEPARTMENTS],
           schedule_types: [...DEFAULT_SCHEDULE_TYPES],
-          rating_scale: DEFAULT_RATING_SCALE as unknown as Json,
+          rating_scale: DEFAULT_RATING_SCALE as unknown as NonNullable<Json>,
+          } : {}),
           week_starts_on: data.weekStartsOn,
-          features,
+          features: features as NonNullable<Json>,
         });
-    if (error) throw new Error(error.message);
     await logAudit(context.supabase, context.userId, {
       action: "tenant_settings_saved",
       description: "Updated tenant policy and module availability",
@@ -580,49 +576,6 @@ export const getSchoolClasses = createServerFn({ method: "GET" })
  * Stored inside tenant_settings.features under CALENDAR_FEATURE_KEY so it
  * needs no new table; module switches ignore it (mergedFeatures is boolean-only).
  */
-async function readCalendarRow(supabase: any, schoolId?: string) {
-  let q = supabase.from("tenant_settings").select("school_id, features, academic_year_start_month, grading_system");
-  q = schoolId ? q.eq("school_id", schoolId) : q.order("created_at", { ascending: true }).limit(1);
-  const { data, error } = await q.maybeSingle();
-  if (error) throw new Error(error.message);
-  return data as { school_id: string; features: Record<string, unknown> | null; academic_year_start_month: number; grading_system: string } | null;
-}
-
-export const STALE_SETTINGS_MESSAGE = "These settings were changed by someone else. Reload and try again.";
-
-/**
- * Single write path for a versioned settings entry stored in tenant_settings.features.
- * Rejects stale copies, bumps the version, re-reads right before writing so other
- * domains' keys are preserved, and uses a compare-and-set on the stored version.
- */
-async function writeVersionedFeature<T extends { version: number }>(
-  supabase: any,
-  schoolId: string,
-  key: string,
-  incoming: T,
-  parse: (raw: unknown) => T,
-  columns: Record<string, unknown> = {},
-): Promise<T> {
-  const row = await readCalendarRow(supabase, schoolId);
-  const stored = row?.features?.[key] as { version?: unknown } | undefined;
-  const current = parse(stored);
-  if (current.version !== incoming.version) throw new Error(STALE_SETTINGS_MESSAGE);
-  const next = { ...incoming, version: current.version + 1 };
-  const features = { ...(row?.features ?? defaultModuleFeatures()), [key]: next } as unknown as Json;
-
-  if (!row) {
-    const { error } = await supabase.from("tenant_settings").insert({ school_id: schoolId, ...columns, features });
-    if (error) throw new Error(error.code === "23505" ? STALE_SETTINGS_MESSAGE : error.message);
-    return next;
-  }
-  let q = supabase.from("tenant_settings").update({ ...columns, features }).eq("school_id", schoolId);
-  if (typeof stored?.version === "number") q = q.eq(`features->${key}->>version`, String(stored.version));
-  const { data: written, error } = await q.select("school_id");
-  if (error) throw new Error(error.message);
-  if (!written?.length) throw new Error(STALE_SETTINGS_MESSAGE);
-  return next;
-}
-
 /** The academic calendar for the active school — readable by any signed-in user. */
 export const getAcademicCalendar = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

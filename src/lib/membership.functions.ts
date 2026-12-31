@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from './school-auth';
 import { assertSuperAdmin, logAudit } from './admin.server';
 import { resolveProvisionedSchool } from './school.server';
+import { readSchoolSettings } from './config-store.server';
 
 export const getSchoolContext = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { supabase, userId } = context;
@@ -22,7 +23,8 @@ export const getSchoolContext = createServerFn({ method: 'GET' }).middleware([re
   const { data: schools, error: directoryError } = await directory;
   if (directoryError) throw new Error('Could not load accessible schools.');
   const member = memberships.data?.find(m => m.school_id === school?.id && m.status === 'active');
-  return { schools: schools ?? [], school, platform, role: platform ? 'super_admin' as const : member?.role ?? null, accessLevel: platform ? 'super_administrator' as const : member?.access_level ?? null };
+  const settings = school ? await readSchoolSettings(supabase, school.id) : null;
+  return { schools: schools ?? [], school, features: settings?.features ?? {}, platform, role: platform ? 'super_admin' as const : member?.role ?? null, accessLevel: platform ? 'super_administrator' as const : member?.access_level ?? null };
 });
 
 export const saveSchoolMembership = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])

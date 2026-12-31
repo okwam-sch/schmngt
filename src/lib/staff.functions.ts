@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/lib/school-auth";
+import { requireModuleAccess } from "@/lib/school-auth";
 import { assertAdmin, logAudit } from "@/lib/admin.server";
 import { assertPeriodOpen } from "@/lib/academic-calendar.server";
 import {
@@ -11,13 +11,16 @@ import {
 } from "@/lib/staff.schemas";
 import { ratingScore } from "@/lib/staff";
 import { resolveProvisionedSchool } from './school.server';
+import { readSchoolSettings } from './config-store.server';
+import { assertConfiguredOption } from './configured-options';
+import { DEFAULT_SCHEDULE_TYPES } from './config';
 
 const STAFF_COLUMNS =
   "id, full_name, email, phone, role, position, department, employee_id, salary, start_date, status, access_level, created_at";
 
 /** Admin: everything the Staff Management module needs in one round trip. */
 export const getStaffOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabase } = context;
@@ -48,7 +51,7 @@ export const getStaffOverview = createServerFn({ method: "GET" })
   });
 
 export const createPerformanceReview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => performanceSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -70,7 +73,7 @@ export const createPerformanceReview = createServerFn({ method: "POST" })
   });
 
 export const deletePerformanceReview = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -83,7 +86,7 @@ export const deletePerformanceReview = createServerFn({ method: "POST" })
   });
 
 export const createSchedule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => scheduleSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -91,6 +94,8 @@ export const createSchedule = createServerFn({ method: "POST" })
       throw new Error("End time must be after the start time.");
     }
     await assertPeriodOpen(context.supabase, { date: data.scheduleDate });
+    const settings = await readSchoolSettings(context.supabase);
+    assertConfiguredOption('Schedule type', data.scheduleType, settings?.schedule_types ?? DEFAULT_SCHEDULE_TYPES);
     const { error } = await context.supabase.from("staff_schedules").insert({
       staff_id: data.staffId,
       schedule_date: data.scheduleDate,
@@ -104,7 +109,7 @@ export const createSchedule = createServerFn({ method: "POST" })
   });
 
 export const deleteSchedule = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -114,7 +119,7 @@ export const deleteSchedule = createServerFn({ method: "POST" })
   });
 
 export const createOfferLetter = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => offerSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -138,7 +143,7 @@ export const createOfferLetter = createServerFn({ method: "POST" })
   });
 
 export const setOfferStatus = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => offerStatusSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -155,7 +160,7 @@ export const setOfferStatus = createServerFn({ method: "POST" })
   });
 
 export const deleteOfferLetter = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("staff-management")])
   .inputValidator((d: unknown) => idSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);

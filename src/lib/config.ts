@@ -141,6 +141,12 @@ export function mergedFeatures(features: Record<string, unknown> | null | undefi
   return { ...defaultModuleFeatures(), ...flags };
 }
 
+/** System Configuration remains reachable so administrators can restore module availability. */
+export function moduleIsEnabled(features: Record<string, unknown> | null | undefined, moduleId: string) {
+  if (!MODULES.some(m => m.id === moduleId)) return false;
+  return moduleId === 'system-configuration' || mergedFeatures(features)[moduleId] === true;
+}
+
 export const DEFAULT_POSITIONS = [
   "Teacher", "Administrator", "Support Staff", "Manager", "Counsellor", "Librarian",
 ];

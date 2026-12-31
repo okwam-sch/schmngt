@@ -1,6 +1,6 @@
 import { attendanceBackdateReason } from "@/lib/academic-rules";
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/lib/school-auth";
+import { requireModuleAccess } from "@/lib/school-auth";
 import { assertPeriodOpen, loadRules } from "@/lib/academic-calendar.server";
 import { registerQuerySchema, saveAttendanceSchema } from "@/lib/attendance.schemas";
 
@@ -9,7 +9,7 @@ import { registerQuerySchema, saveAttendanceSchema } from "@/lib/attendance.sche
  * responsibility (assigned under Admissions) — nobody else.
  */
 export const getAttendanceAccess = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("attendance")])
   .handler(async ({ context }) => {
     const { data: profile } = await context.supabase
       .from("profiles")
@@ -41,7 +41,7 @@ export const getAttendanceAccess = createServerFn({ method: "GET" })
 
 /** Classes that actually have admitted students, plus their class teacher. */
 export const getAttendanceClasses = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("attendance")])
   .handler(async ({ context }) => {
     const [{ data: admissions, error }, { data: teachers }] = await Promise.all([
       context.supabase.from("admissions").select("class_admitted"),
@@ -67,7 +67,7 @@ export const getAttendanceClasses = createServerFn({ method: "GET" })
 
 /** The register for one class on one date, with any attendance already recorded. */
 export const getClassRegister = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("attendance")])
   .inputValidator((d: unknown) => registerQuerySchema.parse(d))
   .handler(async ({ data, context }) => {
     const { data: students, error } = await context.supabase
@@ -102,7 +102,7 @@ export const getClassRegister = createServerFn({ method: "POST" })
 
 /** Save (or update) the register. One row per student per day. */
 export const saveAttendance = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("attendance")])
   .inputValidator((d: unknown) => saveAttendanceSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertPeriodOpen(context.supabase, { date: data.date });
@@ -123,7 +123,7 @@ export const saveAttendance = createServerFn({ method: "POST" })
 
 /** Recent registers, summarised by class and date. */
 export const getAttendanceHistory = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("attendance")])
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("student_attendance")

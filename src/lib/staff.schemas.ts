@@ -18,7 +18,7 @@ export const scheduleSchema = z.object({
   scheduleDate: z.string().min(8).max(20),
   startTime: z.string().min(4).max(8),
   endTime: z.string().min(4).max(8),
-  scheduleType: z.enum(["regular", "overtime", "meeting", "training"]),
+  scheduleType: z.string().trim().min(1).max(80),
 });
 
 export const offerSchema = z.object({

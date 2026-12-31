@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { assertPeriodOpen, calendarPeriodEnd } from "@/lib/academic-calendar.server";
 import { periodOfLabel } from "@/lib/academic-calendar";
-import { requireSupabaseAuth } from "@/lib/school-auth";
+import { requireModuleAccess } from "@/lib/school-auth";
 import { assertAdmin, logAudit } from "@/lib/admin.server";
 import { classLevelCode } from "@/lib/education-levels.server";
 import { levelScopeError } from "@/lib/education-levels";
@@ -17,7 +17,7 @@ import {
 
 /** Everything the Financial Management module needs, in one round trip. */
 export const getFinancialOverview = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabase } = context;
@@ -59,7 +59,7 @@ export const getFinancialOverview = createServerFn({ method: "GET" })
   });
 
 export const addIncome = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => incomeSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertPeriodOpen(context.supabase, { date: data.entryDate });
@@ -82,7 +82,7 @@ export const addIncome = createServerFn({ method: "POST" })
   });
 
 export const addExpense = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => expenseSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertPeriodOpen(context.supabase, { date: data.entryDate });
@@ -105,7 +105,7 @@ export const addExpense = createServerFn({ method: "POST" })
   });
 
 export const addPayrollEntry = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => payrollSchema.parse(d))
   .handler(async ({ data, context }) => {
     if (data.period) await assertPeriodOpen(context.supabase, { period: periodOfLabel(data.period) });
@@ -132,7 +132,7 @@ export const addPayrollEntry = createServerFn({ method: "POST" })
 
 /** Pulls every staff account that has no payroll entry yet into the payroll run. */
 export const importStaffPayroll = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { supabase } = context;
@@ -171,7 +171,7 @@ export const importStaffPayroll = createServerFn({ method: "POST" })
 
 /** Marks every pending payroll entry as processed. */
 export const processPayroll = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .handler(async ({ context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { data, error } = await context.supabase
@@ -191,7 +191,7 @@ export const processPayroll = createServerFn({ method: "POST" })
   });
 
 export const addStudentFee = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => feeSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertPeriodOpen(context.supabase, { period: periodOfLabel(data.term) });
@@ -226,7 +226,7 @@ export const addStudentFee = createServerFn({ method: "POST" })
   });
 
 export const updateStudentFee = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => feeUpdateSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -242,7 +242,7 @@ export const updateStudentFee = createServerFn({ method: "POST" })
   });
 
 export const deleteFinanceRecord = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("financial-management")])
   .inputValidator((d: unknown) => deleteSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);

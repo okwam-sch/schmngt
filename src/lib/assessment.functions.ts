@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/lib/school-auth";
+import { requireModuleAccess } from "@/lib/school-auth";
 import { assertPeriodOpen, loadRules, loadCalendar } from "@/lib/academic-calendar.server";
 import { activeAssessmentTypes } from "@/lib/academic-rules";
 import { assertTeaches, loadTeachingScope } from "@/lib/teaching.server";
@@ -16,7 +16,7 @@ import { subjectsForClass } from "@/lib/education-levels";
 
 /** Selected metadata only, including actual subject teachers (never class teachers). */
 export const getAssessmentContext = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("assessment")])
   .inputValidator((d: unknown) => assessmentSelectionSchema.parse(d))
   .handler(async ({ data, context }) => {
     assertTeaches(
@@ -50,7 +50,7 @@ export const getAssessmentContext = createServerFn({ method: "GET" })
 
 /** Students available for assessment entry — teachers see only classes they teach. */
 export const getAssessmentStudents = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("assessment")])
   .inputValidator((d: unknown) => assessmentPageSchema.parse(d))
   .handler(async ({ data: selection, context }) => {
     const scope = await loadTeachingScope(context.supabase, context.userId);
@@ -70,7 +70,7 @@ export const getAssessmentStudents = createServerFn({ method: "GET" })
 
 /** All assessment records with the student attached. */
 export const listAssessments = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("assessment")])
   .inputValidator((d: unknown) => assessmentPageSchema.parse(d))
   .handler(async ({ data: selection, context }) => {
     const scope = await loadTeachingScope(context.supabase, context.userId);
@@ -120,7 +120,7 @@ export const listAssessments = createServerFn({ method: "GET" })
 
 /** Create or update one assessment record. */
 export const saveAssessment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("assessment")])
   .inputValidator((d: unknown) => assessmentInputSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertPeriodOpen(context.supabase, { period: data.term });
@@ -231,7 +231,7 @@ export const saveAssessment = createServerFn({ method: "POST" })
 
 /** Remove one assessment record. */
 export const deleteAssessment = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess("assessment")])
   .inputValidator((d: unknown) => assessmentIdSchema.parse(d))
   .handler(async ({ data, context }) => {
     const scope = await loadTeachingScope(context.supabase, context.userId);

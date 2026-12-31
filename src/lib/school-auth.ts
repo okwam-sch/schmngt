@@ -37,3 +37,12 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).middle
   }
   return next({ context: { ...context, supabase: client } });
 });
+
+/** A single school-wide module gate, in addition to each domain's record-level checks. */
+export function requireModuleAccess(moduleId: string) {
+  return createMiddleware({ type: 'function' }).middleware([requireSupabaseAuth]).server(async ({ next, context }) => {
+    const { assertSchoolModuleAccess } = await import('./module-policy.server');
+    await assertSchoolModuleAccess(context.supabase, context.userId, moduleId);
+    return next();
+  });
+}

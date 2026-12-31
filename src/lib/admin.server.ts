@@ -4,9 +4,8 @@ const ADMIN_ROLES = new Set(["super_admin", "school_manager"]);
 
 /**
  * Reads the caller's roles. The role-check helpers live in a private schema and
- * are not exposed through the API, so we read the role rows directly (the
- * caller can always read their own roles under RLS) and fall back to the
- * profile role. Super Admin is never restricted anywhere in the app.
+ * are not exposed through the API. Only the platform Super Admin role comes
+ * from global role rows; all other roles come from active-school membership.
  */
 export async function getRoles(supabase: SupabaseClient, userId: string): Promise<string[]> {
   const roles = new Set<string>();

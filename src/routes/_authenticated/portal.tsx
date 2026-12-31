@@ -15,7 +15,8 @@ import { ACCESS_LABEL, MODULE_CATEGORIES, ROLE_META, modulesFor } from "@/lib/ac
 import { getPortalOverview } from "@/lib/admin.functions";
 import { ForcePasswordChange } from "@/components/portal/ForcePasswordChange";
 import { useIdleLogout } from "@/hooks/useIdleLogout";
-import { ActiveSchoolProvider } from '@/hooks/useActiveSchool';
+import { ActiveSchoolProvider, useActiveSchool } from '@/hooks/useActiveSchool';
+import { moduleIsEnabled } from '@/lib/config';
 import { SchoolMemberships } from '@/components/portal/SchoolMemberships';
 
 export const Route = createFileRoute("/_authenticated/portal")({
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/portal")({
 });
 
 function PortalLayout() {
+  const activeSchool = useActiveSchool();
   const { profile, loading, refresh } = useSession();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -88,7 +90,7 @@ function PortalLayout() {
   }
 
   const meta = ROLE_META[profile.role];
-  const modules = modulesFor(profile.role, profile.access_level);
+  const modules = modulesFor(profile.role, profile.access_level).filter(m => moduleIsEnabled(activeSchool?.features, m.id));
 
   return (
     <div className="min-h-screen bg-background">

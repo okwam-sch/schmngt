@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CURRENCIES, DATE_FORMATS } from "@/lib/config";
+import { getModule } from './access';
 
 const trimmed = (min: number, max: number) => z.string().trim().min(min).max(max);
 
@@ -105,7 +106,8 @@ export const tenantSettingsSchema = z.object({
   /* Positions, departments and schedule types belong to People Configuration;
      grading and year start belong to Academic Configuration. Not accepted here. */
   weekStartsOn: z.enum(["monday", "sunday"]),
-  features: z.record(z.string().min(1).max(60), z.boolean()),
+  features: z.record(z.string().min(1).max(60), z.boolean())
+    .refine(flags => Object.keys(flags).every(key => getModule(key)), 'Only registered module switches may be changed here.'),
 });
 
 export const brandingSchema = z.object({

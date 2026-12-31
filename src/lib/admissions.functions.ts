@@ -1,6 +1,7 @@
 import { generateStrongPassword } from "./password-policy";
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/lib/school-auth";
+import { requireSupabaseAuth, requireModuleAccess } from "@/lib/school-auth";
+import { assertAdmissionPolicy } from './admissions-policy.server';
 import { assertAdmin, logAudit } from "@/lib/admin.server";
 import { resolveProvisionedSchool } from './school.server';
 import {
@@ -85,12 +86,13 @@ export const getAdmissionsOverview = createServerFn({ method: "GET" })
  * Student login = the same parent email + the child's admission number.
  */
 export const createAdmission = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess('admissions')])
   .inputValidator((d: unknown) => createAdmissionSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const school = await resolveProvisionedSchool(context.supabase);
     if (!school) throw new Error('An active school membership is required.');
+    await assertAdmissionPolicy(context.supabase, data);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const row = toRow(data);
@@ -197,12 +199,13 @@ export const createAdmission = createServerFn({ method: "POST" })
 
 /** Admin: update an admission record. */
 export const updateAdmission = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess('admissions')])
   .inputValidator((d: unknown) => updateAdmissionSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
     const { data: allowed } = await context.supabase.from('admissions').select('id').eq('id', data.id).maybeSingle();
     if (!allowed) throw new Error('Admission is outside your active school.');
+    await assertAdmissionPolicy(context.supabase, data);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const row = toRow(data);
     const { data: current } = await supabaseAdmin
@@ -241,7 +244,7 @@ export const updateAdmission = createServerFn({ method: "POST" })
 
 /** Admin: remove an admission and the student login attached to it. */
 export const deleteAdmission = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess('admissions')])
   .inputValidator((d: unknown) => admissionIdSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
@@ -284,18 +287,21 @@ export const deleteAdmission = createServerFn({ method: "POST" })
 
 /** Admin: assign the class teacher shown on the parent dashboard. */
 export const saveClassTeacher = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireModuleAccess('admissions')])
   .inputValidator((d: unknown) => classTeacherSchema.parse(d))
   .handler(async ({ data, context }) => {
     await assertAdmin(context.supabase, context.userId);
+    const school = await resolveProvisionedSchool(context.supabase);
+    if (!school) throw new Error('An active school membership is required.');
     const { error } = await context.supabase.from("class_teachers").upsert(
       {
+        school_id: school.id,
         class_name: data.className,
         teacher_name: data.teacherName,
         teacher_email: data.teacherEmail,
         teacher_phone: data.teacherPhone,
       },
-      { onConflict: "class_name" },
+      { onConflict: "school_id,class_name" },
     );
     if (error) throw new Error(error.message);
     return { ok: true };

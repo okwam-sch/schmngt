@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { assertModulePolicy } from '@/lib/module-policy';
 import { assertConfiguredOption } from '@/lib/configured-options';
 import { scheduleSchema } from '@/lib/staff.schemas';
+import { tenantSettingsSchema } from '@/lib/config.schemas';
 
 describe('central module policy', () => {
+  it('rejects reserved configuration keys and unknown module switches', () => {
+    const input = { schoolId: '00000000-0000-4000-8000-000000000001', weekStartsOn: 'monday' };
+    expect(tenantSettingsSchema.safeParse({ ...input, features: { __academic_rules: false } }).success).toBe(false);
+    expect(tenantSettingsSchema.safeParse({ ...input, features: { invented: true } }).success).toBe(false);
+    expect(tenantSettingsSchema.safeParse({ ...input, features: { assessment: false } }).success).toBe(true);
+  });
   it('denies a disabled assessment module even to Super Admin', () => {
     expect(() => assertModulePolicy('super_admin', 'super_administrator', { assessment: false }, 'assessment')).toThrow('disabled');
   });

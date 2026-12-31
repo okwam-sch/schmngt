@@ -108,3 +108,19 @@ export function opsList(r: OpsRules, key: OpsList) {
 export function missingOpsDefaults(r: OpsRules, section: OpsSection) {
   return DEFAULT_OPS_RULES[section].filter((d) => !r[section].some((x) => x.key === d.key));
 }
+
+/** Admissions consumes the owning domain's age policy; absent rules do not apply. */
+export function admissionAgeReason(r: OpsRules, dob: string | null | undefined, today: string) {
+  const minimum = opsValue(r, 'admissions', 'min-age');
+  if (typeof minimum !== 'number') return null;
+  if (!dob) return 'Date of birth is required to verify the configured minimum admission age.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return 'Enter a valid date of birth.';
+  const born = new Date(`${dob}T00:00:00Z`);
+  if (!Number.isFinite(born.getTime()) || born.toISOString().slice(0, 10) !== dob) return 'Enter a valid date of birth.';
+  const now = new Date(`${today}T00:00:00Z`);
+  const anniversary = new Date(born);
+  const wholeYears = Math.floor(minimum);
+  anniversary.setUTCFullYear(born.getUTCFullYear() + wholeYears);
+  const eligible = anniversary.getTime() + (minimum - wholeYears) * 365.2425 * 86_400_000;
+  return now.getTime() < eligible ? `Minimum admission age is ${minimum} years in Operations Configuration.` : null;
+}

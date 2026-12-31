@@ -23,6 +23,8 @@ import { OperationsConfiguration } from "@/components/modules/OperationsConfigur
 import { ConfigDomainPlaceholder } from "@/components/modules/ConfigDomainPlaceholder";
 import { isConfigDomain } from "@/lib/config-domains";
 import { useSchoolName } from "@/hooks/useSchoolName";
+import { useActiveSchool } from '@/hooks/useActiveSchool';
+import { moduleIsEnabled } from '@/lib/config';
 
 
 export const Route = createFileRoute("/_authenticated/portal/$moduleId")({
@@ -43,6 +45,7 @@ export const Route = createFileRoute("/_authenticated/portal/$moduleId")({
 });
 
 function ModulePage() {
+  const activeSchool = useActiveSchool();
   const { moduleId } = useParams({ from: "/_authenticated/portal/$moduleId" });
   const { profile } = useSession();
   const school = useSchoolName();
@@ -63,13 +66,13 @@ function ModulePage() {
     );
   }
 
-  if (!canAccess(profile.role, profile.access_level, mod.id)) {
+  if (!canAccess(profile.role, profile.access_level, mod.id) || !moduleIsEnabled(activeSchool?.features, mod.id)) {
     return (
       <Panel title="Access denied">
         <div className="flex items-start gap-3">
           <Lock className="mt-0.5 size-5 text-destructive" aria-hidden />
           <p className="text-sm text-muted-foreground">
-            Your access level does not include <strong>{mod.name}</strong>. Contact an
+            Your school configuration or access level does not include <strong>{mod.name}</strong>. Contact an
             administrator if you believe this is an error.
           </p>
         </div>

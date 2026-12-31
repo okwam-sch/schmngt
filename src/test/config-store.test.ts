@@ -15,7 +15,7 @@ function fixture() {
         const query = {
           eq: (key: string, value: unknown) => { conditions[key] = value; return query; },
           select: async () => {
-            if (conditions.school_id !== row.school_id || conditions.updated_at !== row.updated_at) return { data: [], error: null };
+            if (conditions['school_id'] !== row.school_id || conditions['updated_at'] !== row.updated_at) return { data: [], error: null };
             writes += 1;
             row = { ...row, ...changes, updated_at: `revision-${writes + 1}` };
             return { data: [{ school_id: row.school_id }], error: null };

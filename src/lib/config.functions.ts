@@ -419,13 +419,7 @@ export const saveOperationsRules = createServerFn({ method: "POST" })
 export const getTenantOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("tenant_settings")
-      .select("school_id, positions, departments, schedule_types")
-      .order("created_at", { ascending: true })
-      .limit(1)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
+    const data = await readCalendarRow(context.supabase);
 
     return {
       positions: mergePositions(data?.positions?.length ? data.positions : DEFAULT_POSITIONS),

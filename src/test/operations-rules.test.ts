@@ -1,8 +1,23 @@
 import { describe, it, expect } from "vitest";
-import { defaultOpsRules, opsList, opsRulesSchema, opsValue, parseOpsRules } from "@/lib/operations-rules";
+import { admissionAgeReason, defaultOpsRules, opsList, opsRulesSchema, opsValue, parseOpsRules } from "@/lib/operations-rules";
 import { admissionNumberingSchema, employeeNumberingSchema } from "@/lib/config.schemas";
 
 describe("operations rules", () => {
+  it('enforces the configured minimum admission age, including its exact birthday boundary', () => {
+    const rules = defaultOpsRules();
+    rules.admissions = [{ key: 'min-age', label: 'Minimum age', value: 5 }];
+    expect(admissionAgeReason(rules, '2021-11-10', '2026-11-09')).not.toBeNull();
+    expect(admissionAgeReason(rules, '2021-11-09', '2026-11-09')).toBeNull();
+  });
+  it('does not apply a deleted minimum-age rule', () => {
+    const rules = defaultOpsRules(); rules.admissions = [];
+    expect(admissionAgeReason(rules, undefined, '2026-11-09')).toBeNull();
+  });
+  it('does not bypass an active age rule with missing or invalid birth dates', () => {
+    const rules = defaultOpsRules();
+    expect(admissionAgeReason(rules, null, '2026-11-09')).not.toBeNull();
+    expect(admissionAgeReason(rules, '2025-02-30', '2026-11-09')).toBe('Enter a valid date of birth.');
+  });
   it("defaults are valid and version 0", () => {
     expect(opsRulesSchema.safeParse(defaultOpsRules()).success).toBe(true);
     expect(parseOpsRules(undefined).version).toBe(0);

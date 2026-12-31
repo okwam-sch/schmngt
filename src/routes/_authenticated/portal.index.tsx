@@ -10,6 +10,8 @@ import { useSession } from "@/hooks/useSession";
 import { Input } from "@/components/ui/input";
 import { ACCESS_LABEL, MODULE_CATEGORIES, ROLE_META, modulesFor } from "@/lib/access";
 import { getPortalOverview } from "@/lib/admin.functions";
+import { useActiveSchool } from '@/hooks/useActiveSchool';
+import { moduleIsEnabled } from '@/lib/config';
 
 export const Route = createFileRoute("/_authenticated/portal/")({
   head: ({ match }) => ({ meta: [
@@ -33,6 +35,7 @@ const QUICK_ACTION_IDS = [
 ];
 
 function PortalHome() {
+  const activeSchool = useActiveSchool();
   const { profile } = useSession();
   const school = useSchoolName();
   const overviewFn = useServerFn(getPortalOverview);
@@ -45,8 +48,8 @@ function PortalHome() {
   const [query, setQuery] = useState("");
 
   const available = useMemo(
-    () => (profile ? modulesFor(profile.role, profile.access_level) : []),
-    [profile],
+    () => (profile ? modulesFor(profile.role, profile.access_level).filter(m => moduleIsEnabled(activeSchool?.features, m.id)) : []),
+    [profile, activeSchool?.features],
   );
 
   if (!profile) return null;
